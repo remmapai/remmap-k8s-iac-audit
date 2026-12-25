@@ -24,7 +24,7 @@ TOOLS: list[dict[str, Any]] = [
                 "content": {"type": "string", "description": "Raw configuration file content."},
                 "kind": {
                     "type": "string",
-                    "enum": ["auto", "k8s", "helm", "terraform"],
+                    "enum": ["auto", "k8s", "helm", "terraform", "dockerfile", "compose"],
                     "default": "auto",
                     "description": "Configuration kind (default: auto).",
                 },
@@ -46,7 +46,7 @@ TOOLS: list[dict[str, Any]] = [
                 "path": {"type": "string", "description": "File or directory path to audit."},
                 "kind": {
                     "type": "string",
-                    "enum": ["auto", "k8s", "helm", "terraform"],
+                    "enum": ["auto", "k8s", "helm", "terraform", "dockerfile", "compose"],
                     "default": "auto",
                 },
             },

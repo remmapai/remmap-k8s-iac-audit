@@ -873,7 +873,7 @@ class TestExamplesZeroFalsePositivesAndExactDetection(unittest.TestCase):
 
 class TestCliSarifAndMcp(unittest.TestCase):
     def test_rules_catalog_has_21_entries(self) -> None:
-        self.assertEqual(len(RULES), 21)
+        self.assertEqual(len(RULES), 31)
         self.assertIn("K8S000", RULES)
         for i in range(1, 13):
             self.assertIn(f"K8S{i:03d}", RULES)
@@ -887,7 +887,7 @@ class TestCliSarifAndMcp(unittest.TestCase):
         run = sarif["runs"][0]
         self.assertEqual(run["tool"]["driver"]["name"], "remmap-k8s-iac-audit")
         self.assertEqual(run["tool"]["driver"]["version"], __version__)
-        self.assertEqual(len(run["tool"]["driver"]["rules"]), 21)
+        self.assertEqual(len(run["tool"]["driver"]["rules"]), 31)
         self.assertGreater(len(run["results"]), 0)
         for r in run["results"]:
             self.assertIn("startLine", r["locations"][0]["physicalLocation"]["region"])
@@ -982,7 +982,7 @@ class TestCliSarifAndMcp(unittest.TestCase):
             {"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "list_rules", "arguments": {}}}
         )
         rules_payload = json.loads(call_rules["result"]["content"][0]["text"])
-        self.assertEqual(len(rules_payload["rules"]), 21)
+        self.assertEqual(len(rules_payload["rules"]), 31)
 
     def test_mcp_serve_stdio_loop(self) -> None:
         inp = io.StringIO(

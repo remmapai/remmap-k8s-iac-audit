@@ -11,22 +11,22 @@ from . import __version__
 from .engine import audit_paths
 from .mcp_server import serve as serve_mcp
 from .report import render
-from .rules import RULES, Finding, exceeds_threshold
+from .rules import RULES, Finding, exceeds_threshold, write_baseline
 
 
 def _build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="remmap-k8s-iac-audit",
-        description="Offline, zero-dependency security auditor for Kubernetes manifests, Helm values, and Terraform IaC.",
+        description="Offline, zero-dependency security auditor for Kubernetes manifests, Helm values, Terraform IaC, Dockerfiles, and Docker Compose.",
     )
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = p.add_subparsers(dest="command")
 
-    p_audit = sub.add_parser("audit", help="Audit Kubernetes, Helm, or Terraform files/directories.")
+    p_audit = sub.add_parser("audit", help="Audit Kubernetes, Helm, Terraform, Dockerfile, or Docker Compose files/directories.")
     p_audit.add_argument("paths", nargs="+", help="File(s) or directory path(s) to audit.")
     p_audit.add_argument(
         "--kind",
-        choices=("auto", "k8s", "helm", "terraform"),
+        choices=("auto", "k8s", "helm", "terraform", "dockerfile", "compose"),
         default="auto",
         help="Configuration type (default: auto).",
     )
@@ -42,6 +42,13 @@ def _build_parser() -> argparse.ArgumentParser:
         choices=("error", "warning", "info", "none"),
         default="error",
         help="Exit 2 if any finding is at or above this severity (default: error).",
+    )
+    p_audit.add_argument("--baseline", help="Path to a baseline JSON file to suppress known findings.")
+    p_audit.add_argument("--write-baseline", help="Write current finding fingerprints to a baseline JSON file.")
+    p_audit.add_argument(
+        "--no-inline-ignore",
+        action="store_true",
+        help="Disable '# remmap:ignore <RULE>' inline suppression comments.",
     )
     p_audit.add_argument("--output", "-o", help="Write report to a file instead of stdout.")
 
@@ -73,19 +80,18 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "audit":
         try:
-            rep = audit_paths(args.paths, kind=args.kind)
+            rep = audit_paths(
+                args.paths,
+                kind=args.kind,
+                allow_inline_ignore=not args.no_inline_ignore,
+                baseline_path=args.baseline,
+            )
         except FileNotFoundError as exc:
             sys.stderr.write(f"error: {exc}\n")
             return 1
         except Exception as exc:
             sys.stderr.write(f"error: {exc}\n")
             return 1
-
-        out_text = render(rep, args.fmt)
-        if args.output:
-            Path(args.output).write_text(out_text, encoding="utf-8")
-        else:
-            sys.stdout.write(out_text)
 
         findings = [
             Finding(
@@ -99,6 +105,16 @@ def main(argv: list[str] | None = None) -> int:
             )
             for f in rep["findings"]
         ]
+
+        if args.write_baseline:
+            write_baseline(args.write_baseline, findings)
+
+        out_text = render(rep, args.fmt)
+        if args.output:
+            Path(args.output).write_text(out_text, encoding="utf-8")
+        else:
+            sys.stdout.write(out_text)
+
         if exceeds_threshold(findings, args.fail_on):
             return 2
         return 0

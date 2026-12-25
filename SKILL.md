@@ -37,3 +37,10 @@ remmap-k8s-iac-audit mcp-server
 - `0`: No findings at or above `--fail-on`.
 - `1`: Usage error or unreadable path.
 - `2`: One or more findings at or above `--fail-on`.
+
+
+## v0.2.0 Additions (Dockerfile, Docker Compose, Inline Ignores & Baselines)
+
+- **10 Docker & Docker Compose rules (DCK001-DCK010):** root user detection, unpinned/:latest images, hardcoded secrets in ENV/ARG/environment, curl|sh and remote ADD, missing HEALTHCHECK, sensitive exposed ports, Compose privileged: true / dangerous capabilities, host namespace sharing, Docker socket / sensitive host mounts, and missing read_only: true / no-new-privileges:true.
+- **Inline suppressions:** add # remmap:ignore DCK005 (or comma-separated rule IDs / all) on the same or preceding line; disable with --no-inline-ignore.
+- **Baseline tracking:** snapshot existing findings with --write-baseline .k8s-baseline.json and filter them in CI with --baseline .k8s-baseline.json.

@@ -18,6 +18,7 @@ def build_report(
     findings: list[Finding],
     *,
     offline: bool = True,
+    suppressed: int = 0,
 ) -> dict[str, Any]:
     sorted_findings = sort_findings(findings)
     sev = Counter(f.severity for f in sorted_findings)
@@ -26,6 +27,7 @@ def build_report(
     for s in SEVERITIES:
         summary[s] = sev.get(s, 0)
     summary["findings"] = len(sorted_findings)
+    summary["suppressed"] = suppressed
     return {
         "tool": "remmap-k8s-iac-audit",
         "version": __version__,

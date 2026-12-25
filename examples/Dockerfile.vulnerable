@@ -1,0 +1,7 @@
+FROM python:latest
+ENV DB_PASSWORD=supersecretpassword123
+ADD https://example.com/install.tar.gz /tmp/
+RUN curl -sSL https://example.com/setup.sh | bash
+EXPOSE 22
+USER root
+CMD ["python3", "app.py"]
