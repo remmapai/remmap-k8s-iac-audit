@@ -106,7 +106,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: remmapai/remmap-k8s-iac-audit@v0.2.0
+      - uses: remmapai/remmap-k8s-iac-audit@v0.2.1
         with:
           path: ./infra
           fail-on: error

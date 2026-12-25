@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 class TestDockerfileAndCompose(unittest.TestCase):
     def test_version_is_0_2_0(self) -> None:
-        self.assertEqual(__version__, "0.2.0")
+        self.assertEqual(__version__, "0.2.1")
         for i in range(1, 11):
             self.assertIn(f"DCK{i:03d}", RULES)
 
