@@ -1,16 +1,24 @@
 # remmap-k8s-iac-audit
 
-Offline, zero-dependency security auditor for **Kubernetes manifests**, **Helm `values.yaml`**, and **Terraform IaC** (AWS, GCP, Azure, Cloudflare) with **SARIF 2.1.0** output, a **GitHub Action**, and an offline read-only **stdio MCP server**.
+Offline, zero-dependency security auditor for **Kubernetes manifests**, **Helm `values.yaml`**, **Terraform IaC** (AWS, GCP, Azure, Cloudflare), **Dockerfiles**, and **Docker Compose** with **SARIF 2.1.0** output, a **GitHub Action**, and an offline read-only **stdio MCP server**.
 
 - **100% offline & zero runtime dependencies** (Python 3.10+ standard library only)
 - **Built-in line-tracked parsers** for multi-document YAML, JSON, and HCL/Terraform (`.tf` / `.tfvars`)
-- **20 high-signal security rules** (`K8S001`–`K8S012` + `IAC001`–`IAC008`) plus `K8S000` parse-error reporting
+- **31 built-in rules**, including `K8S000` parse-error reporting: Kubernetes and Helm (`K8S001`–`K8S012`), Terraform / IaC (`IAC001`–`IAC008`), and Dockerfile / Docker Compose (`DCK001`–`DCK010`)
 - **Zero false positives** on hardened Kubernetes, Helm, and multi-cloud Terraform configs
 
 ## Install
 
 ```bash
+# PyPI
 pip install remmap-k8s-iac-audit
+
+# Homebrew (macOS / Linux)
+brew install remmapai/tap/remmap-k8s-iac-audit
+
+# Scoop (Windows)
+scoop bucket add remmap https://github.com/remmapai/scoop-bucket
+scoop install remmap/remmap-k8s-iac-audit
 ```
 
 ## CLI Usage
@@ -19,7 +27,7 @@ pip install remmap-k8s-iac-audit
 # Auto-detect and audit files or entire repositories
 remmap-k8s-iac-audit audit ./deploy ./terraform
 
-# Explicit kind selection (auto | k8s | helm | terraform)
+# Explicit kind selection (auto | k8s | helm | terraform | dockerfile | compose)
 remmap-k8s-iac-audit audit values.yaml --kind helm
 
 # JSON or SARIF 2.1.0 output
@@ -66,14 +74,49 @@ remmap-k8s-iac-audit list-rules
 | `IAC007` | warning | Plaintext HTTP listener without HTTPS redirect or weak TLS (`TLSv1` / `TLSv1.1`) |
 | `IAC008` | error | Public Kubernetes control plane open to `0.0.0.0/0` or unpinned remote `git::` Terraform module |
 
+### Dockerfile & Docker Compose (`DCK001`–`DCK010`)
+
+| Rule | Severity | Description |
+| --- | --- | --- |
+| `DCK001` | error | Container runs as root or missing non-root `USER` |
+| `DCK002` | warning | Mutable or unpinned container base image |
+| `DCK003` | error | Hardcoded secret or credential in Docker `ENV`/`ARG`/Compose environment |
+| `DCK004` | error | Remote script piped to shell or remote URL in `ADD` |
+| `DCK005` | warning | Missing `HEALTHCHECK` instruction in Dockerfile |
+| `DCK006` | warning | Sensitive administrative or daemon port exposed |
+| `DCK007` | error | Privileged Docker Compose service or dangerous Linux capabilities |
+| `DCK008` | error | Host namespace sharing in Docker Compose |
+| `DCK009` | error | Sensitive host path or Docker socket mount in Docker Compose |
+| `DCK010` | warning | Missing read-only root filesystem or `no-new-privileges` in Docker Compose |
+
 ## GitHub Action
 
 ```yaml
-- uses: remmapai/remmap-k8s-iac-audit@v0.1.0
-  with:
-    path: ./infra
-    fail-on: error
-    sarif-file: k8s-iac.sarif
+name: Kubernetes and IaC audit
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: remmapai/remmap-k8s-iac-audit@v0.2.0
+        with:
+          path: ./infra
+          fail-on: error
+          sarif-file: k8s-iac.sarif
+
+      - name: Upload SARIF to GitHub Code Scanning
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: k8s-iac.sarif
 ```
 
 ## MCP Server
@@ -86,13 +129,15 @@ remmap-k8s-iac-audit mcp-server
 
 Exposed tools: `audit_config`, `audit_file`, `list_rules`.
 
-## License
-
-MIT — [RemMap](https://remmap.com/tools)
-
-
 ## v0.2.0 Additions (Dockerfile, Docker Compose, Inline Ignores & Baselines)
 
 - **10 Docker & Docker Compose rules (DCK001-DCK010):** root user detection, unpinned/:latest images, hardcoded secrets in ENV/ARG/environment, curl|sh and remote ADD, missing HEALTHCHECK, sensitive exposed ports, Compose privileged: true / dangerous capabilities, host namespace sharing, Docker socket / sensitive host mounts, and missing read_only: true / no-new-privileges:true.
-- **Inline suppressions:** add # remmap:ignore DCK005 (or comma-separated rule IDs / all) on the same or preceding line; disable with --no-inline-ignore.
+- **Inline suppressions:** add `# remmap:ignore DCK005` (or comma-separated rule IDs / all) on the same or preceding line; disable with --no-inline-ignore.
 - **Baseline tracking:** snapshot existing findings with --write-baseline .k8s-baseline.json and filter them in CI with --baseline .k8s-baseline.json.
+
+## License
+
+MIT — see [LICENSE](LICENSE). [RemMap](https://remmap.com/tools)
+
+- Maintainer: RemMap (`contact@remmap.com`)
+- Tools: https://remmap.com/tools
