@@ -1,5 +1,5 @@
 name: "RemMap K8s & IaC Audit"
-description: "Offline, zero-dependency security auditor for Kubernetes manifests, Helm values, and Terraform IaC configs, with SARIF output."
+description: "Offline zero-dependency auditor for Kubernetes manifests, Helm values, and Terraform IaC with SARIF output."
 author: "RemMap"
 branding:
   icon: "shield"
