@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Run unit tests
+        run: PYTHONPATH=src python -m unittest discover -s tests -v
+      - name: Install package and verify CLI
+        run: |
+          pip install --no-deps .
+          remmap-k8s-iac-audit --version
+      - name: Verify installed CLI works outside a checkout
+        working-directory: ${{ runner.temp }}
+        run: |
+          cp "$GITHUB_WORKSPACE"/examples/* .
+          remmap-k8s-iac-audit audit k8s-deployment-safe.yaml --fail-on info
+          remmap-k8s-iac-audit audit k8s-rbac-safe.yaml --fail-on info
+          remmap-k8s-iac-audit audit helm-values-safe.yaml --fail-on info
+          remmap-k8s-iac-audit audit tf-aws-safe.tf --fail-on info
+          remmap-k8s-iac-audit audit tf-gcp-azure-safe.tf --fail-on info
+          remmap-k8s-iac-audit audit tf-vars-safe.tfvars --fail-on info
+          code=0; remmap-k8s-iac-audit audit k8s-workload-vulnerable.yaml --fail-on error || code=$?; test $code -eq 2
+          code=0; remmap-k8s-iac-audit audit tf-aws-vulnerable.tf --fail-on error || code=$?; test $code -eq 2
+          remmap-k8s-iac-audit audit tf-aws-vulnerable.tf --format sarif | grep -q IAC008
+          remmap-k8s-iac-audit list-rules | grep -q IAC008
+          code=0; remmap-k8s-iac-audit audit does-not-exist.yaml || code=$?; test $code -eq 1
+          printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | remmap-k8s-iac-audit mcp-server | grep -q audit_config
+
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run composite action (safe config, no gate)
+        id: audit
+        uses: ./
+        with:
+          path: examples/k8s-deployment-safe.yaml
+          fail-on: none
+          sarif-file: audit.sarif
+      - name: Run composite action (vulnerable config, gate trips)
+        id: gate
+        continue-on-error: true
+        uses: ./
+        with:
+          path: examples/tf-aws-vulnerable.tf
+          fail-on: error
+          sarif-file: ""
+      - name: Check action outputs
+        env:
+          FINDINGS: ${{ steps.audit.outputs.findings }}
+          SARIF: ${{ steps.audit.outputs.sarif-file }}
+          GATE: ${{ steps.gate.outputs.exit-code }}
+        run: |
+          test "$FINDINGS" = "0"
+          test "$SARIF" = "audit.sarif"
+          python -c "import json; d=json.load(open('audit.sarif')); assert d['version']=='2.1.0'"
+          test "$GATE" = "2"
+          test "${{ steps.gate.outcome }}" = "failure"

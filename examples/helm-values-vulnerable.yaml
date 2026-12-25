@@ -1,0 +1,25 @@
+image:
+  repository: example/app
+  tag: latest
+
+serviceAccount:
+  create: true
+  automountServiceAccountToken: true
+
+securityContext:
+  privileged: true
+  allowPrivilegeEscalation: true
+  runAsNonRoot: false
+  readOnlyRootFilesystem: false
+  capabilities:
+    add:
+      - NET_ADMIN
+
+env:
+  API_KEY: "hardcoded-helm-api-key-value"
+
+service:
+  type: NodePort
+
+ingress:
+  enabled: true
